@@ -1,0 +1,13 @@
+{
+  "name": "one-word-reader-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check background.js && node --check reader.js && node --check reader-core.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

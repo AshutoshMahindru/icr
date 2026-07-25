@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One Word Reader</title>
+    <link rel="stylesheet" href="reader.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>One Word Reader</h1>
+          <p id="sourceLabel" class="source-label">Paste or select text to begin</p>
+        </div>
+        <button id="pasteToggleButton" class="secondary-button" type="button">Paste text</button>
+      </header>
+
+      <section id="messageBanner" class="message-banner" hidden></section>
+
+      <section id="inputPanel" class="input-panel" hidden>
+        <label for="textInput">Text to read</label>
+        <textarea id="textInput" rows="7" placeholder="Paste text here..."></textarea>
+        <div class="input-actions">
+          <button id="startTextButton" class="primary-button" type="button">Start reading</button>
+          <button id="cancelInputButton" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </section>
+
+      <section id="readerPanel" class="reader-panel" aria-live="polite">
+        <div class="guide-line guide-line-top" aria-hidden="true"></div>
+        <div id="wordStage" class="word-stage">
+          <span id="wordBefore" class="word-before"></span>
+          <span id="wordFocus" class="word-focus">—</span>
+          <span id="wordAfter" class="word-after"></span>
+        </div>
+        <div class="guide-line guide-line-bottom" aria-hidden="true"></div>
+      </section>
+
+      <section class="progress-section">
+        <progress id="progressBar" max="100" value="0"></progress>
+        <div class="progress-meta">
+          <span id="wordCount">0 / 0</span>
+          <span id="timeRemaining">0s remaining</span>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Reading controls">
+        <button id="rewindButton" class="control-button" type="button" title="Back 10 words">−10</button>
+        <button id="playButton" class="primary-button play-button" type="button">Play</button>
+        <button id="forwardButton" class="control-button" type="button" title="Forward 10 words">+10</button>
+        <button id="restartButton" class="control-button" type="button" title="Restart">Restart</button>
+      </section>
+
+      <section class="speed-control">
+        <label for="speedRange">Speed</label>
+        <input id="speedRange" type="range" min="100" max="1000" step="25" value="300" />
+        <output id="speedOutput" for="speedRange">300 WPM</output>
+      </section>
+
+      <footer class="shortcut-help">
+        Space: play/pause · ←/→: 10 words · ↑/↓: speed · R: restart · Esc: close
+      </footer>
+    </main>
+
+    <script type="module" src="reader.js"></script>
+  </body>
+</html>
