@@ -9,11 +9,15 @@
   <body>
     <main class="app-shell">
       <header class="topbar">
-        <div>
+        <div class="title-group">
           <h1>One Word Reader</h1>
-          <p id="sourceLabel" class="source-label">Paste or select text to begin</p>
+          <p id="sourceLabel" class="source-label">Paste, select, or extract an article to begin</p>
         </div>
-        <button id="pasteToggleButton" class="secondary-button" type="button">Paste text</button>
+        <div class="topbar-actions">
+          <button id="pasteToggleButton" class="secondary-button" type="button">Paste text</button>
+          <button id="fullscreenButton" class="secondary-button" type="button">Full screen</button>
+          <button id="saveCloseButton" class="secondary-button" type="button" disabled>Save &amp; close</button>
+        </div>
       </header>
 
       <section id="messageBanner" class="message-banner" hidden></section>
@@ -22,6 +26,8 @@
         <label for="textInput">Text to read</label>
         <textarea id="textInput" rows="7" placeholder="Paste text here..."></textarea>
         <div class="input-actions">
+          <button id="resumeLastButton" class="secondary-button resume-button" type="button" hidden>Resume last reading</button>
+          <span class="input-action-spacer"></span>
           <button id="startTextButton" class="primary-button" type="button">Start reading</button>
           <button id="cancelInputButton" class="secondary-button" type="button">Cancel</button>
         </div>
@@ -29,7 +35,7 @@
 
       <section id="readerPanel" class="reader-panel" aria-live="polite">
         <div class="guide-line guide-line-top" aria-hidden="true"></div>
-        <div id="wordStage" class="word-stage">
+        <div id="wordStage" class="word-stage" data-kind="word">
           <span id="wordBefore" class="word-before"></span>
           <span id="wordFocus" class="word-focus">—</span>
           <span id="wordAfter" class="word-after"></span>
@@ -40,26 +46,35 @@
       <section class="progress-section">
         <progress id="progressBar" max="100" value="0"></progress>
         <div class="progress-meta">
-          <span id="wordCount">0 / 0</span>
+          <span id="wordCount">0 / 0 units</span>
           <span id="timeRemaining">0s remaining</span>
         </div>
       </section>
 
       <section class="controls" aria-label="Reading controls">
-        <button id="rewindButton" class="control-button" type="button" title="Back 10 words">−10</button>
+        <button id="previousSentenceButton" class="control-button sentence-button" type="button" title="Previous sentence">Previous sentence</button>
+        <button id="rewindButton" class="control-button" type="button" title="Back 10 units">−10</button>
         <button id="playButton" class="primary-button play-button" type="button">Play</button>
-        <button id="forwardButton" class="control-button" type="button" title="Forward 10 words">+10</button>
+        <button id="forwardButton" class="control-button" type="button" title="Forward 10 units">+10</button>
+        <button id="nextSentenceButton" class="control-button sentence-button" type="button" title="Next sentence">Next sentence</button>
         <button id="restartButton" class="control-button" type="button" title="Restart">Restart</button>
       </section>
 
-      <section class="speed-control">
-        <label for="speedRange">Speed</label>
-        <input id="speedRange" type="range" min="100" max="1000" step="25" value="300" />
-        <output id="speedOutput" for="speedRange">300 WPM</output>
+      <section class="settings-grid" aria-label="Reader settings">
+        <div class="range-control">
+          <label for="speedRange">Speed</label>
+          <input id="speedRange" type="range" min="100" max="1000" step="25" value="300" />
+          <output id="speedOutput" for="speedRange">300 WPM</output>
+        </div>
+        <div class="range-control">
+          <label for="fontSizeRange">Font size</label>
+          <input id="fontSizeRange" type="range" min="32" max="112" step="4" value="72" />
+          <output id="fontSizeOutput" for="fontSizeRange">72px</output>
+        </div>
       </section>
 
       <footer class="shortcut-help">
-        Space: play/pause · ←/→: 10 words · ↑/↓: speed · R: restart · Esc: close
+        Space: play/pause · ←/→: 10 units · Shift + ←/→: sentence · ↑/↓: speed · F: full screen · R: restart
       </footer>
     </main>
 

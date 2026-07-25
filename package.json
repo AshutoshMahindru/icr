@@ -1,11 +1,11 @@
 {
   "name": "one-word-reader-extension",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check background.js && node --check reader.js && node --check reader-core.js"
+    "check": "node --check background.js && node --check reader.js && node --check reader-core.js && node -e \"JSON.parse(require('fs').readFileSync('manifest.json', 'utf8'))\""
   },
   "engines": {
     "node": ">=20"
