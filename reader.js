@@ -8,7 +8,9 @@ import {
   findUnitForSourceIndex,
   formatDuration,
   generateComprehensionQuestions,
+  getContextBounds,
   nextSentenceIndex,
+  normaliseReaderLayout,
   previousSentenceIndex,
   scoreComprehensionAnswers,
   splitTokenAtFocus,
@@ -61,7 +63,14 @@ const elements = {
   fontSizeRange: document.querySelector("#fontSizeRange"),
   fontSizeOutput: document.querySelector("#fontSizeOutput"),
   readingModeSelect: document.querySelector("#readingModeSelect"),
-  phraseSizeSelect: document.querySelector("#phraseSizeSelect")
+  phraseSizeSelect: document.querySelector("#phraseSizeSelect"),
+  readerLayoutSelect: document.querySelector("#readerLayoutSelect"),
+  readerWorkspace: document.querySelector("#readerWorkspace"),
+  contextPanel: document.querySelector("#contextPanel"),
+  contextViewport: document.querySelector("#contextViewport"),
+  contextText: document.querySelector("#contextText"),
+  contextScopeLabel: document.querySelector("#contextScopeLabel"),
+  contextPositionLabel: document.querySelector("#contextPositionLabel")
 };
 
 let sourceTokens = [];
@@ -82,6 +91,15 @@ let wordsPerMinute = 300;
 let fontSize = 72;
 let readingMode = "word";
 let phraseSize = 3;
+let readerLayout = "focus";
+let contextTokenElements = [];
+let contextParagraphElements = [];
+let contextParagraphForToken = [];
+let contextParagraphNumberForToken = [];
+let lastContextBounds = null;
+let lastContextSourceStart = -1;
+let lastContextSourceEnd = -1;
+let lastScrolledSentenceStart = -1;
 
 await initialise();
 
@@ -91,6 +109,7 @@ async function initialise() {
     fontSize: 72,
     readingMode: "word",
     phraseSize: 3,
+    readerLayout: "focus",
     lastSessionId: ""
   });
 
@@ -98,14 +117,18 @@ async function initialise() {
   fontSize = clamp(Number(saved.fontSize) || 72, 32, 112);
   readingMode = saved.readingMode === "phrase" ? "phrase" : "word";
   phraseSize = clamp(Number(saved.phraseSize) || 3, 2, 5);
+  readerLayout = normaliseReaderLayout(saved.readerLayout);
 
   elements.speedRange.value = String(wordsPerMinute);
   elements.fontSizeRange.value = String(fontSize);
   elements.readingModeSelect.value = readingMode;
   elements.phraseSizeSelect.value = String(phraseSize);
+  elements.readerLayoutSelect.value = readerLayout;
   updateSpeedOutput();
   updateFontSizeOutput();
   updateModeControls();
+  applyReaderLayout();
+  updatePlaybackVisualState();
   await updateResumeButton(saved.lastSessionId);
 
   bindEvents();
@@ -182,6 +205,14 @@ function bindEvents() {
     phraseSize = clamp(Number(elements.phraseSizeSelect.value) || 3, 2, 5);
     chrome.storage.local.set({ phraseSize });
     if (readingMode === "phrase") rebuildUnitsPreservingPosition();
+  });
+
+  elements.readerLayoutSelect.addEventListener("change", () => {
+    pause();
+    readerLayout = normaliseReaderLayout(elements.readerLayoutSelect.value);
+    chrome.storage.local.set({ readerLayout });
+    applyReaderLayout({ forceScroll: true });
+    saveProgressNow();
   });
 
   elements.pasteToggleButton.addEventListener("click", () => {
@@ -261,6 +292,7 @@ async function loadText(text, {
   sourceTokenIndex = 0,
   savedReadingMode = "",
   savedPhraseSize = 0,
+  savedReaderLayout = "",
   comprehensionAttempts = []
 } = {}) {
   pause({ save: false });
@@ -284,6 +316,7 @@ async function loadText(text, {
     if (savedSession?.text === currentText) {
       savedReadingMode = savedSession.readingMode || savedReadingMode;
       savedPhraseSize = savedSession.phraseSize || savedPhraseSize;
+      savedReaderLayout = savedSession.readerLayout || savedReaderLayout;
       targetSourceIndex = savedSession.completed ? 0 : Number(savedSession.sourceTokenIndex) || 0;
       currentComprehensionAttempts = Array.isArray(savedSession.comprehensionAttempts)
         ? savedSession.comprehensionAttempts
@@ -294,12 +327,16 @@ async function loadText(text, {
 
   if (savedReadingMode) readingMode = savedReadingMode === "phrase" ? "phrase" : "word";
   if (savedPhraseSize) phraseSize = clamp(Number(savedPhraseSize) || 3, 2, 5);
+  if (savedReaderLayout) readerLayout = normaliseReaderLayout(savedReaderLayout);
   elements.readingModeSelect.value = readingMode;
   elements.phraseSizeSelect.value = String(phraseSize);
+  elements.readerLayoutSelect.value = readerLayout;
   updateModeControls();
 
   units = buildReadingUnits(sourceTokens, readingMode, phraseSize);
   currentIndex = findUnitForSourceIndex(units, targetSourceIndex);
+  resetContextRendering();
+  applyReaderLayout();
 
   elements.sourceLabel.textContent = currentSourceTitle;
   elements.textInput.value = "";
@@ -327,6 +364,147 @@ function currentSourcePosition() {
   return units[currentIndex]?.sourceStart || 0;
 }
 
+function resetContextRendering() {
+  elements.contextText.replaceChildren();
+  contextTokenElements = [];
+  contextParagraphElements = [];
+  contextParagraphForToken = [];
+  contextParagraphNumberForToken = [];
+  lastContextBounds = null;
+  lastContextSourceStart = -1;
+  lastContextSourceEnd = -1;
+  lastScrolledSentenceStart = -1;
+}
+
+function applyReaderLayout({ forceScroll = false } = {}) {
+  readerLayout = normaliseReaderLayout(readerLayout);
+  elements.readerLayoutSelect.value = readerLayout;
+  elements.readerWorkspace.dataset.layout = readerLayout;
+  const showContext = readerLayout !== "focus" && sourceTokens.length > 0;
+  elements.contextPanel.hidden = !showContext;
+  elements.contextScopeLabel.textContent = readerLayout === "document" ? "Full document" : "Current paragraph";
+  if (!showContext) return;
+  ensureContextRendered();
+  updateContext({ forceScroll: forceScroll || lastContextBounds === null });
+}
+
+function ensureContextRendered() {
+  if (contextTokenElements.length === sourceTokens.length && sourceTokens.length > 0) return;
+  resetContextRendering();
+  const fragment = document.createDocumentFragment();
+  let paragraph = null;
+  let paragraphNumber = 0;
+
+  sourceTokens.forEach((token, index) => {
+    if (!paragraph || token.paragraphBreakBefore) {
+      paragraph = document.createElement("p");
+      paragraph.className = "context-paragraph";
+      paragraphNumber += 1;
+      paragraph.dataset.paragraphNumber = String(paragraphNumber);
+      contextParagraphElements.push(paragraph);
+      fragment.append(paragraph);
+    }
+
+    if (paragraph.childNodes.length) paragraph.append(document.createTextNode(" "));
+    const span = document.createElement("span");
+    span.className = "context-token";
+    span.textContent = token.raw;
+    span.dataset.sourceIndex = String(index);
+    paragraph.append(span);
+    contextTokenElements[index] = span;
+    contextParagraphForToken[index] = paragraph;
+    contextParagraphNumberForToken[index] = paragraphNumber;
+  });
+
+  elements.contextText.append(fragment);
+}
+
+function updateContext({ forceScroll = false } = {}) {
+  if (readerLayout === "focus" || !sourceTokens.length || !units.length) return;
+  ensureContextRendered();
+
+  const unit = units[currentIndex];
+  const sourceStart = clamp(Number(unit?.sourceStart) || 0, 0, sourceTokens.length - 1);
+  const sourceEnd = clamp(Number(unit?.sourceEnd) || sourceStart, sourceStart, sourceTokens.length - 1);
+  const bounds = getContextBounds(sourceTokens, sourceStart);
+
+  const paragraphChanged = !lastContextBounds
+    || bounds.paragraphStart !== lastContextBounds.paragraphStart
+    || bounds.paragraphEnd !== lastContextBounds.paragraphEnd;
+  const sentenceChanged = !lastContextBounds
+    || bounds.sentenceStart !== lastContextBounds.sentenceStart
+    || bounds.sentenceEnd !== lastContextBounds.sentenceEnd;
+
+  if (lastContextBounds && paragraphChanged) {
+    toggleContextRange(lastContextBounds.paragraphStart, lastContextBounds.paragraphEnd, "is-current-paragraph", false);
+    contextParagraphForToken[lastContextBounds.sourceIndex]?.classList.remove("is-current-paragraph");
+  }
+  if (lastContextBounds && sentenceChanged) {
+    toggleContextRange(lastContextBounds.sentenceStart, lastContextBounds.sentenceEnd, "is-current-sentence", false);
+  }
+  if (lastContextSourceStart >= 0) {
+    for (let index = lastContextSourceStart; index <= lastContextSourceEnd; index += 1) {
+      contextTokenElements[index]?.classList.remove("is-current");
+      contextTokenElements[index]?.removeAttribute("aria-current");
+    }
+  }
+
+  if (paragraphChanged) {
+    toggleContextRange(bounds.paragraphStart, bounds.paragraphEnd, "is-current-paragraph", true);
+    contextParagraphForToken[sourceStart]?.classList.add("is-current-paragraph");
+  }
+  if (sentenceChanged) {
+    toggleContextRange(bounds.sentenceStart, bounds.sentenceEnd, "is-current-sentence", true);
+  }
+  for (let index = sourceStart; index <= sourceEnd; index += 1) {
+    contextTokenElements[index]?.classList.add("is-current");
+    contextTokenElements[index]?.setAttribute("aria-current", "true");
+  }
+
+  const paragraphNumber = contextParagraphNumberForToken[sourceStart] || 1;
+  const progress = calculateProgressPercent(currentIndex, units.length);
+  elements.contextPositionLabel.textContent = `Paragraph ${paragraphNumber.toLocaleString()} of ${contextParagraphElements.length.toLocaleString()} · ${progress}%`;
+
+  const shouldRecenter = bounds.sentenceStart !== lastScrolledSentenceStart;
+  if (forceScroll || shouldRecenter) {
+    const target = contextTokenElements[sourceStart];
+    requestAnimationFrame(() => {
+      target?.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: isPlaying ? "auto" : "smooth"
+      });
+    });
+    lastScrolledSentenceStart = bounds.sentenceStart;
+  }
+
+  lastContextBounds = bounds;
+  lastContextSourceStart = sourceStart;
+  lastContextSourceEnd = sourceEnd;
+}
+
+function toggleContextRange(start, end, className, enabled) {
+  const safeStart = clamp(Number(start) || 0, 0, Math.max(0, contextTokenElements.length - 1));
+  const safeEnd = clamp(Number(end) || safeStart, safeStart, Math.max(safeStart, contextTokenElements.length - 1));
+  for (let index = safeStart; index <= safeEnd; index += 1) {
+    contextTokenElements[index]?.classList.toggle(className, enabled);
+  }
+}
+
+function updatePlaybackVisualState() {
+  document.body.classList.toggle("is-playing", isPlaying);
+}
+
+function cycleReaderLayout() {
+  const layouts = ["focus", "context", "document"];
+  const nextIndex = (layouts.indexOf(readerLayout) + 1) % layouts.length;
+  pause();
+  readerLayout = layouts[nextIndex];
+  chrome.storage.local.set({ readerLayout });
+  applyReaderLayout({ forceScroll: true });
+  saveProgressNow();
+}
+
 function togglePlayback() {
   if (!units.length) {
     showInputPanel(true);
@@ -346,6 +524,8 @@ function play() {
   }
   isPlaying = true;
   elements.playButton.textContent = "Pause";
+  updatePlaybackVisualState();
+  updateContext();
   scheduleNextWord();
 }
 
@@ -354,6 +534,8 @@ function pause({ save = true } = {}) {
   elements.playButton.textContent = "Play";
   clearTimeout(playbackTimer);
   playbackTimer = null;
+  updatePlaybackVisualState();
+  updateContext();
   if (save) saveProgressNow();
 }
 
@@ -391,6 +573,7 @@ function jumpSentence(direction) {
 
 function afterManualNavigation() {
   renderWord();
+  updateContext({ forceScroll: true });
   renderProgress();
   setControlState();
   saveProgressNow();
@@ -420,6 +603,7 @@ function renderWord() {
   elements.wordAfter.textContent = after;
   elements.wordStage.dataset.kind = unit.kind || "word";
   applyDisplayFontSize();
+  updateContext();
 }
 
 function applyDisplayFontSize() {
@@ -529,7 +713,8 @@ function createHistoryItem(session) {
   const latestAttempt = session.comprehensionAttempts?.at(-1);
   const score = latestAttempt ? ` · comprehension ${latestAttempt.percent}%` : "";
   const mode = session.readingMode === "phrase" ? `phrase ×${session.phraseSize || 3}` : "one word";
-  meta.textContent = `${progress}% · ${mode}${score} · ${formatDateTime(session.updatedAt)}`;
+  const layout = normaliseReaderLayout(session.readerLayout);
+  meta.textContent = `${progress}% · ${mode} · ${layout} layout${score} · ${formatDateTime(session.updatedAt)}`;
   details.append(title, meta);
 
   const actions = document.createElement("div");
@@ -587,6 +772,7 @@ async function handleHistoryAction(event) {
     sourceTokenIndex: action === "restart" || session.completed ? 0 : session.sourceTokenIndex,
     savedReadingMode: session.readingMode,
     savedPhraseSize: session.phraseSize,
+    savedReaderLayout: session.readerLayout,
     comprehensionAttempts: session.comprehensionAttempts
   });
   showMessage(action === "restart" ? "Restarted from the beginning." : `Resumed at ${calculateProgressPercent(currentIndex, units.length)}%.`);
@@ -701,6 +887,7 @@ function saveProgressNow() {
     completed: currentIndex >= units.length - 1,
     readingMode,
     phraseSize,
+    readerLayout,
     comprehensionAttempts: currentComprehensionAttempts,
     updatedAt: Date.now()
   };
@@ -770,6 +957,7 @@ async function resumeLastReading() {
     sourceTokenIndex: session.completed ? 0 : session.sourceTokenIndex,
     savedReadingMode: session.readingMode,
     savedPhraseSize: session.phraseSize,
+    savedReaderLayout: session.readerLayout,
     comprehensionAttempts: session.comprehensionAttempts
   });
   showMessage(session.completed
@@ -803,6 +991,9 @@ function handleKeyboard(event) {
   } else if (event.key.toLowerCase() === "r") {
     event.preventDefault();
     restart();
+  } else if (event.key.toLowerCase() === "l") {
+    event.preventDefault();
+    cycleReaderLayout();
   } else if (event.key.toLowerCase() === "f") {
     event.preventDefault();
     toggleFullscreen();

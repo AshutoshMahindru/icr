@@ -118,6 +118,37 @@ export function findUnitForSourceIndex(units, sourceIndex) {
   return found >= 0 ? found : units.length - 1;
 }
 
+
+export function normaliseReaderLayout(value) {
+  return ["focus", "context", "document"].includes(value) ? value : "focus";
+}
+
+export function getContextBounds(tokens, sourceIndex) {
+  const list = Array.isArray(tokens) ? tokens : [];
+  if (!list.length) {
+    return {
+      sourceIndex: 0,
+      paragraphStart: 0,
+      paragraphEnd: 0,
+      sentenceStart: 0,
+      sentenceEnd: 0
+    };
+  }
+
+  const safeIndex = clamp(Math.trunc(Number(sourceIndex) || 0), 0, list.length - 1);
+  let paragraphStart = safeIndex;
+  let paragraphEnd = safeIndex;
+  let sentenceStart = safeIndex;
+  let sentenceEnd = safeIndex;
+
+  while (paragraphStart > 0 && !list[paragraphStart].paragraphBreakBefore) paragraphStart -= 1;
+  while (paragraphEnd < list.length - 1 && !list[paragraphEnd + 1].paragraphBreakBefore) paragraphEnd += 1;
+  while (sentenceStart > paragraphStart && !list[sentenceStart].sentenceStart) sentenceStart -= 1;
+  while (sentenceEnd < paragraphEnd && !list[sentenceEnd].sentenceEnd) sentenceEnd += 1;
+
+  return { sourceIndex: safeIndex, paragraphStart, paragraphEnd, sentenceStart, sentenceEnd };
+}
+
 export function focusIndexForLength(length) {
   if (length <= 1) return 0;
   if (length <= 5) return 1;

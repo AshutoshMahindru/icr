@@ -9,6 +9,8 @@ ICR is a Manifest V3 browser extension that presents reading content at a fixed 
 - Apply tailored extraction rules on supported websites.
 - Import embedded text from local PDF files.
 - Switch between one-word and phrase-reading modes.
+- Choose Focus, Context, or Document visual layouts.
+- Reveal sentence and paragraph context more strongly when playback is paused.
 - Adjust speed from 100 to 1,000 words per minute.
 - Adjust display font size.
 - Navigate by ten units or by sentence.
@@ -38,6 +40,16 @@ Open ICR and select **Open PDF**, then choose a local `.pdf` file. Import runs l
 
 You can also select text in a PDF and use the **ICR: Read selection** context-menu command where the browser exposes selected PDF text.
 
+### Visual context layouts
+
+Choose a layout from the reader settings:
+
+- **Focus:** the original distraction-minimised RSVP reader.
+- **Context:** a 65/35 split showing the RSVP display beside the current paragraph.
+- **Document:** an equal split showing the RSVP display beside the full text.
+
+During playback, the context pane keeps the active word or phrase at full visibility, the active sentence subdued, and surrounding text faint. Pausing makes the active sentence fully readable and strengthens the rest of the paragraph or document. The pane recentres only when the sentence changes or the user navigates manually. Press **L** to cycle layouts.
+
 ### Phrase mode
 
 Choose **Phrase** under Reading mode and select a maximum phrase size from two to five units. ICR avoids joining content across sentence or paragraph boundaries.
@@ -55,6 +67,7 @@ Select **Comprehension** to take an automatically generated cloze check. Select 
 | Previous or next sentence | Shift + Left / Right |
 | Increase or decrease speed | Up / Down |
 | Restart | R |
+| Cycle Focus, Context, and Document layouts | L |
 | Toggle full screen | F |
 | Close panel, full screen, or reader | Escape |
 
@@ -70,11 +83,11 @@ The repository has no runtime package dependencies. All reading data, history, s
 ## Release
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
-The included GitHub Actions workflow validates the code and publishes `icr-extension-v0.3.0.zip` as a GitHub release asset.
+The included GitHub Actions workflow validates the code and publishes `icr-extension-v0.4.0.zip` as a GitHub release asset.
 
 ## PDF limitations
 

@@ -11,7 +11,9 @@ import {
   findUnitForSourceIndex,
   formatDuration,
   generateComprehensionQuestions,
+  getContextBounds,
   nextSentenceIndex,
+  normaliseReaderLayout,
   previousSentenceIndex,
   scoreComprehensionAnswers,
   splitTokenAtFocus,
@@ -151,4 +153,30 @@ test("progress percentage handles empty and completed readings", () => {
   assert.equal(calculateProgressPercent(0, 0), 0);
   assert.equal(calculateProgressPercent(4, 10), 50);
   assert.equal(calculateProgressPercent(9, 10), 100);
+});
+
+
+test("context bounds identify the active sentence and paragraph", () => {
+  const tokens = tokenize("First sentence here. Second sentence now.\n\nThird paragraph begins. Another sentence follows.");
+  assert.deepEqual(getContextBounds(tokens, 4), {
+    sourceIndex: 4,
+    paragraphStart: 0,
+    paragraphEnd: 5,
+    sentenceStart: 3,
+    sentenceEnd: 5
+  });
+  assert.deepEqual(getContextBounds(tokens, 7), {
+    sourceIndex: 7,
+    paragraphStart: 6,
+    paragraphEnd: 11,
+    sentenceStart: 6,
+    sentenceEnd: 8
+  });
+});
+
+test("reader layout values use focus as a safe fallback", () => {
+  assert.equal(normaliseReaderLayout("focus"), "focus");
+  assert.equal(normaliseReaderLayout("context"), "context");
+  assert.equal(normaliseReaderLayout("document"), "document");
+  assert.equal(normaliseReaderLayout("unknown"), "focus");
 });

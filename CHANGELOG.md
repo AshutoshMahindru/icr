@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Added Focus, Context, and Document reader layouts.
+- Added a 65/35 current-paragraph context view and an equal-split full-document view.
+- Kept the active word or phrase at full visibility while reducing surrounding-text prominence during playback.
+- Made the active sentence fully readable and strengthened surrounding context when playback is paused.
+- Limited automatic context-pane movement to sentence changes and deliberate navigation.
+- Saved the selected layout with reader preferences and individual reading sessions.
+- Added the L keyboard shortcut to cycle layouts.
+- Added context-boundary and layout-normalisation tests.
+
 ## 0.3.0
 
 - Added local PDF text import for text-based PDFs, including common Flate, ASCIIHex, and ASCII85 streams.
