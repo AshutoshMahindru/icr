@@ -59,14 +59,29 @@
         <div id="comprehensionResult" class="comprehension-result" hidden></div>
       </section>
 
-      <section id="readerPanel" class="reader-panel" aria-live="polite">
-        <div class="guide-line guide-line-top" aria-hidden="true"></div>
-        <div id="wordStage" class="word-stage" data-kind="word">
-          <span id="wordBefore" class="word-before"></span>
-          <span id="wordFocus" class="word-focus">—</span>
-          <span id="wordAfter" class="word-after"></span>
-        </div>
-        <div class="guide-line guide-line-bottom" aria-hidden="true"></div>
+      <section id="readerWorkspace" class="reader-workspace" data-layout="focus">
+        <section id="readerPanel" class="reader-panel" aria-live="polite">
+          <div class="guide-line guide-line-top" aria-hidden="true"></div>
+          <div id="wordStage" class="word-stage" data-kind="word">
+            <span id="wordBefore" class="word-before"></span>
+            <span id="wordFocus" class="word-focus">—</span>
+            <span id="wordAfter" class="word-after"></span>
+          </div>
+          <div class="guide-line guide-line-bottom" aria-hidden="true"></div>
+        </section>
+
+        <aside id="contextPanel" class="context-panel" aria-label="Reading context" hidden>
+          <header class="context-header">
+            <div>
+              <span class="context-kicker">Visual context</span>
+              <strong id="contextScopeLabel">Current paragraph</strong>
+            </div>
+            <span id="contextPositionLabel" class="context-position"></span>
+          </header>
+          <div id="contextViewport" class="context-viewport" tabindex="0">
+            <div id="contextText" class="context-text" aria-live="off"></div>
+          </div>
+        </aside>
       </section>
 
       <section class="progress-section">
@@ -114,10 +129,18 @@
             <option value="5">Up to 5 units</option>
           </select>
         </div>
+        <div class="select-control">
+          <label for="readerLayoutSelect">Layout</label>
+          <select id="readerLayoutSelect">
+            <option value="focus">Focus</option>
+            <option value="context">Context</option>
+            <option value="document">Document</option>
+          </select>
+        </div>
       </section>
 
       <footer class="shortcut-help">
-        Space: play/pause · ←/→: 10 units · Shift + ←/→: sentence · ↑/↓: speed · F: full screen · R: restart
+        Space: play/pause · ←/→: 10 units · Shift + ←/→: sentence · ↑/↓: speed · L: layout · F: full screen · R: restart
       </footer>
     </main>
 

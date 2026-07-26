@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ICR",
-  "description": "ICR reads articles, PDFs, selected text, and pasted content one word or phrase at a time, with progress and comprehension tracking.",
-  "version": "0.3.0",
+  "description": "ICR reads articles, PDFs, selected text, and pasted content one word or phrase at a time, with focus, context, and document layouts.",
+  "version": "0.4.0",
   "minimum_chrome_version": "102",
   "permissions": [
     "activeTab",
